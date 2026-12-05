@@ -153,4 +153,34 @@ index 52d8b10..e4a7112 100644
    return res.status(204).send();
  });`,
   },
+  {
+    id: 'api-breaking',
+    title: 'API Breaking Change (GET → POST)',
+    shortLabel: 'API Breaking Change',
+    badge: 'GET → POST',
+    description:
+      'Orders endpoint metodunun GET yerine POST olarak değiştirilmesi, query parametresi yerine body beklenmesi ve yanıt şemasının bozulması.',
+    code: `diff --git a/src/routes/ordersRoute.ts b/src/routes/ordersRoute.ts
+index 19c4e02..7a3d91b 100644
+--- a/src/routes/ordersRoute.ts
++++ b/src/routes/ordersRoute.ts
+@@ -1,18 +1,20 @@
+ import { Router } from 'express';
+ import { orderService } from '../services/orderService';
+ 
+ export const ordersRouter = Router();
+ 
+-ordersRouter.get('/api/orders', async (req, res) => {
+-  const status = String(req.query.status || 'all');
+-  const orders = await orderService.listOrders({ status });
+-  return res.status(200).json({ items: orders });
++ordersRouter.post('/api/orders', async (req, res) => {
++  const { filterStatus, pageSize } = req.body as { filterStatus: string; pageSize: number };
++  if (!filterStatus || !pageSize) {
++    return res.status(400).json({ error: 'filterStatus and pageSize are required in body' });
++  }
++  const orders = await orderService.listOrders({ status: filterStatus, limit: pageSize });
++  return res.status(200).json(orders);
+ });`,
+  },
 ];

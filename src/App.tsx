@@ -6,6 +6,7 @@ import {
   Database,
   Eye,
   FileUp,
+  GitBranch,
   KeyRound,
   Loader2,
   Play,
@@ -42,6 +43,7 @@ function detectQuickFormat(text: string): 'git-diff' | 'code' {
 function scenarioIcon(id: string) {
   if (id === 'auth-jwt') return <KeyRound className="h-4 w-4 text-amber-400" />;
   if (id === 'db-delete') return <Database className="h-4 w-4 text-rose-400" />;
+  if (id === 'api-breaking') return <GitBranch className="h-4 w-4 text-purple-400" />;
   return <ShieldCheck className="h-4 w-4 text-cyan-400" />;
 }
 
@@ -75,7 +77,7 @@ export function App() {
           setLlmConfig((prev) => ({ ...prev, provider: data.envConfiguredProvider! }));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch('/api/samples')
       .then((r) => r.json())
@@ -84,7 +86,7 @@ export function App() {
           setSamples(data.samples);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const formatHint = useMemo(() => (code.trim() ? detectQuickFormat(code) : null), [code]);
@@ -162,7 +164,7 @@ export function App() {
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Statik Ön Analiz + Risk Karnesi, Impact Map ve Test İstihbaratı
+                AI-Powered Change Impact &amp; Decision Support
               </p>
             </div>
           </div>
@@ -171,11 +173,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                hasLiveLlm
+              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${hasLiveLlm
                   ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
                   : 'border-amber-500/35 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
-              }`}
+                }`}
             >
               {hasLiveLlm ? (
                 <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
@@ -226,11 +227,10 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setPreviewMode((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                      previewMode
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${previewMode
                         ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-200'
                         : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                    }`}
+                      }`}
                   >
                     <Eye className="h-3.5 w-3.5" />
                     {previewMode ? 'Düzenlemeye Dön' : 'Renkli Önizleme'}
@@ -254,12 +254,12 @@ export function App() {
             </div>
           </div>
 
-          {/* 3 Ready Risky Sample Buttons */}
+          {/* Ready Risky Sample Buttons */}
           <div className="mb-4">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Tek Tıkla Hazır Riskli Örnek Senaryolar
             </div>
-            <div className="grid gap-2.5 md:grid-cols-3">
+            <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-4">
               {samples.map((sample) => {
                 const isActive = activeSampleId === sample.id;
                 return (
@@ -268,11 +268,10 @@ export function App() {
                     type="button"
                     onClick={() => handleLoadSample(sample)}
                     disabled={loading}
-                    className={`group flex flex-col items-start rounded-xl border p-3.5 text-left transition ${
-                      isActive
+                    className={`group flex flex-col items-start rounded-xl border p-3.5 text-left transition ${isActive
                         ? 'border-cyan-500/50 bg-cyan-500/10 shadow-lg shadow-cyan-500/5'
                         : 'border-slate-800 bg-slate-950/70 hover:border-slate-700 hover:bg-slate-900'
-                    }`}
+                      }`}
                   >
                     <div className="mb-1.5 flex w-full items-center justify-between gap-2">
                       <span className="flex items-center gap-2 text-xs font-semibold text-slate-100">
@@ -302,15 +301,14 @@ export function App() {
                 return (
                   <div
                     key={i}
-                    className={`flex gap-3 px-2 rounded ${
-                      isAdd
+                    className={`flex gap-3 px-2 rounded ${isAdd
                         ? 'bg-emerald-500/10 text-emerald-200'
                         : isDel
                           ? 'bg-rose-500/10 text-rose-200'
                           : isHunk
                             ? 'bg-cyan-500/10 text-cyan-300 font-semibold'
                             : 'text-slate-300'
-                    }`}
+                      }`}
                   >
                     <span className="w-8 shrink-0 select-none text-right text-slate-600">
                       {i + 1}
