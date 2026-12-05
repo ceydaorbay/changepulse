@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runStaticPreAnalysis } from '../analyzers/staticAnalyzer.js';
+import { buildFallbackRiskReport } from '../analyzers/fallbackReportEngine.js';
+import { generateRiskReport } from '../analyzers/llmReportEngine.js';
+import { SAMPLE_SCENARIOS } from '../samples/scenarios.js';
+
+test('Stage 1 extracts git diff line counts, imports, symbols, and critical keywords for Auth/JWT scenario', () => {
+  const authSample = SAMPLE_SCENARIOS.find((s) => s.id === 'auth-jwt');
+  assert.ok(authSample, 'auth-jwt sample must exist');
+
+  const stage1 = runStaticPreAnalysis(authSample.code);
+  assert.equal(stage1.inputFormat, 'git-diff');
+  assert.ok(stage1.lineStats.added > 0, 'added lines should be > 0');
+  assert.ok(stage1.lineStats.removed > 0, 'removed lines should be > 0');
+  assert.ok(stage1.lineStats.modified > 0, 'modified lines should be > 0');
+  assert.ok(stage1.imports.some((i) => i.module === 'jsonwebtoken'));
+  assert.ok(stage1.symbols.some((s) => s.name === 'verifyAuthToken'));
+  assert.ok(stage1.symbols.some((s) => s.name === 'attachSessionCookie'));
+  assert.ok(stage1.criticalMatches.some((c) => c.category === 'token'));
+  assert.ok(stage1.criticalMatches.some((c) => c.category === 'session'));
+  assert.ok(stage1.riskSignals.length > 0);
+});
+
+test('Stage 1 handles raw code snippets without git diff headers', () => {
+  const rawCode = `
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient();
+
+export async function purgeUsers(role: string) {
+  return prisma.$executeRawUnsafe(\`DELETE FROM users WHERE role = '\${role}'\`);
+}
+`;
+  const stage1 = runStaticPreAnalysis(rawCode);
+  assert.equal(stage1.inputFormat, 'code');
+  assert.ok(stage1.imports.some((i) => i.module === '@prisma/client'));
+  assert.ok(stage1.symbols.some((s) => s.name === 'purgeUsers'));
+  assert.ok(stage1.criticalMatches.some((c) => c.category === 'delete'));
+  assert.ok(stage1.criticalMatches.some((c) => c.category === 'database'));
+});
+
+test('Stage 2 fallback generates complete risk scorecard, impact map, uncertainty list, and tests for all 3 scenarios', () => {
+  for (const scenario of SAMPLE_SCENARIOS) {
+    const stage1 = runStaticPreAnalysis(scenario.code);
+    const stage2 = buildFallbackRiskReport(scenario.code, stage1);
+
+    assert.equal(stage2.mode, 'fallback');
+    assert.ok(stage2.scorecard.overallScore >= 50 && stage2.scorecard.overallScore <= 100, `${scenario.id} should score high risk`);
+    assert.ok(stage2.scorecard.criticalWarning.length > 15);
+    assert.ok(stage2.scorecard.recommendedTestCount >= 3);
+    assert.ok(stage2.impactMap.length >= 1);
+    assert.ok(stage2.impactMap[0].chain.length >= 2);
+    assert.ok(stage2.whyCouldBeWrong.length >= 2);
+    assert.ok(stage2.recommendedTests.length >= 2);
+  }
+});
+
+test('generateRiskReport gracefully returns fallback report when no API key is provided', async () => {
+  const sample = SAMPLE_SCENARIOS[1];
+  const stage1 = runStaticPreAnalysis(sample.code);
+  const stage2 = await generateRiskReport(sample.code, stage1, { preferFallback: true });
+  assert.equal(stage2.mode, 'fallback');
+  assert.ok(stage2.scorecard.counts.critical >= 1);
+});
