@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Users,
 } from 'lucide-react';
 import type {
   AnalyzeResponse,
@@ -24,6 +25,12 @@ import type {
 import { Stage1Panel } from './components/Stage1Panel';
 import { Stage2Panel } from './components/Stage2Panel';
 import { ApiSettingsModal } from './components/ApiSettingsModal';
+
+const TEAM_MEMBERS = [
+  { name: 'Ceyda ORBAY', department: 'Arka-Yüz Yazılım Geliştirme' },
+  { name: 'Duygu KAPLANLAR', department: 'Arka-Yüz Yazılım Geliştirme' },
+  { name: 'Nevra ESEN', department: 'Arka-Yüz Yazılım Geliştirme' },
+];
 
 function detectQuickFormat(text: string): 'git-diff' | 'code' {
   const lines = text.split(/\r?\n/);
@@ -174,8 +181,8 @@ export function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${hasLiveLlm
-                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
-                  : 'border-amber-500/35 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
+                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
+                : 'border-amber-500/35 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
                 }`}
             >
               {hasLiveLlm ? (
@@ -228,8 +235,8 @@ export function App() {
                     type="button"
                     onClick={() => setPreviewMode((v) => !v)}
                     className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${previewMode
-                        ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-200'
-                        : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                      ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-200'
+                      : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
                       }`}
                   >
                     <Eye className="h-3.5 w-3.5" />
@@ -269,8 +276,8 @@ export function App() {
                     onClick={() => handleLoadSample(sample)}
                     disabled={loading}
                     className={`group flex flex-col items-start rounded-xl border p-3.5 text-left transition ${isActive
-                        ? 'border-cyan-500/50 bg-cyan-500/10 shadow-lg shadow-cyan-500/5'
-                        : 'border-slate-800 bg-slate-950/70 hover:border-slate-700 hover:bg-slate-900'
+                      ? 'border-cyan-500/50 bg-cyan-500/10 shadow-lg shadow-cyan-500/5'
+                      : 'border-slate-800 bg-slate-950/70 hover:border-slate-700 hover:bg-slate-900'
                       }`}
                   >
                     <div className="mb-1.5 flex w-full items-center justify-between gap-2">
@@ -302,12 +309,12 @@ export function App() {
                   <div
                     key={i}
                     className={`flex gap-3 px-2 rounded ${isAdd
-                        ? 'bg-emerald-500/10 text-emerald-200'
-                        : isDel
-                          ? 'bg-rose-500/10 text-rose-200'
-                          : isHunk
-                            ? 'bg-cyan-500/10 text-cyan-300 font-semibold'
-                            : 'text-slate-300'
+                      ? 'bg-emerald-500/10 text-emerald-200'
+                      : isDel
+                        ? 'bg-rose-500/10 text-rose-200'
+                        : isHunk
+                          ? 'bg-cyan-500/10 text-cyan-300 font-semibold'
+                          : 'text-slate-300'
                       }`}
                   >
                     <span className="w-8 shrink-0 select-none text-right text-slate-600">
@@ -391,6 +398,43 @@ export function App() {
           </div>
         )}
       </main>
+
+      {/* Project Info & Team Credits Footer */}
+      <footer className="mt-12 border-t border-slate-800/80 bg-slate-950/90">
+        <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+          <div className="grid gap-6 md:grid-cols-2 md:items-start">
+            <div className="space-y-2">
+              <h2 className="text-sm font-semibold text-white">ChangePulse Hakkında</h2>
+              <p className="text-xs leading-relaxed text-slate-400">
+                ChangePulse, kod ve <code className="text-cyan-300">git diff</code> değişikliklerini iki aşamalı olarak inceleyerek statik ön analiz, risk karnesi, etki haritası (Impact Map) ve test önerileri sunan yapay zeka destekli karar destek uygulamasıdır. API anahtarsız çalışabilen yedek motoru sayesinde kesintisiz demo ve inceleme imkanı sağlar.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
+                <Users className="h-4 w-4 text-cyan-400" />
+                Proje Ekibi
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                {TEAM_MEMBERS.map((member) => (
+                  <div
+                    key={member.name}
+                    className="rounded-xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5"
+                  >
+                    <div className="text-xs font-semibold text-white">{member.name}</div>
+                    <div className="mt-0.5 text-[11px] text-slate-400">{member.department}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/60 pt-4 text-[11px] text-slate-500">
+            <span>ChangePulse • AI-Powered Change Impact &amp; Decision Support</span>
+            <span>YZ Destekli Kodlama Proje Çalışması</span>
+          </div>
+        </div>
+      </footer>
 
       <ApiSettingsModal
         open={settingsOpen}
