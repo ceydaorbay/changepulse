@@ -56,7 +56,8 @@ const KEYWORD_RULES: CategoryRule[] = [
     categoryLabel: 'Veritabanı / Sorgu (Database)',
     severity: 'high',
     patterns: [
-      /\b(database|db|query|sql|select|insert|update|prisma|mongoose|sequelize|typeorm|knex|drizzle|pool|transaction|commit|rollback|where|execute|rawQuery|queryRaw)\b/gi,
+      /\b(database|db|sql|select|insert|update|prisma|mongoose|sequelize|typeorm|knex|drizzle|pool|transaction|commit|rollback|execute|rawQuery|queryRaw)\b/gi,
+      /\b(?:db|prisma|mongoose|sequelize|typeorm|knex|drizzle|tx|client|repo|repository)\s*\.\s*(?:query|find|findOne|findMany|findUnique|create|update|delete|upsert|aggregate)\b/gi,
     ],
   },
   {
@@ -268,9 +269,6 @@ function parseDiffAndLines(rawInput: string, format: InputFormat): {
     }
 
     if (line.startsWith('+') && !line.startsWith('+++')) {
-      if (pendingRemovedBlock === 0 && pendingAddedBlock === 0) {
-        // starting fresh add block
-      }
       pendingAddedBlock++;
       added++;
       const stat = ensureFile(currentFile);
@@ -301,7 +299,6 @@ function parseDiffAndLines(rawInput: string, format: InputFormat): {
       continue;
     }
 
-    // Context line
     flushPendingBlock();
     const content = line.startsWith(' ') ? line.slice(1) : line;
     parsedLines.push({
@@ -358,14 +355,12 @@ function extractImports(lines: ParsedLine[]): StaticImportItem[] {
     const trimmed = content.trim();
     if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#')) continue;
 
-    // Single-line JS/TS import ... from '...'
     const esImport = trimmed.match(/^import\s+(?:type\s+)?(?:[\s\S]+?\s+from\s+)?['"]([^'"]+)['"]/);
     if (esImport) {
       addImport(trimmed, esImport[1], lineNumber, changeType);
       continue;
     }
 
-    // Multi-line JS/TS import { ... } from '...'
     if (/^import\s+(?:type\s+)?\{/.test(trimmed) && !trimmed.includes('from')) {
       let combined = trimmed;
       let j = i + 1;
@@ -382,28 +377,24 @@ function extractImports(lines: ParsedLine[]): StaticImportItem[] {
       continue;
     }
 
-    // CommonJS require(...) or dynamic import(...)
     const reqRegex = /\b(?:require|import)\(\s*['"]([^'"]+)['"]\s*\)/g;
     let reqMatch: RegExpExecArray | null;
     while ((reqMatch = reqRegex.exec(trimmed)) !== null) {
       addImport(trimmed, reqMatch[1], lineNumber, changeType);
     }
 
-    // Python: from x import y
     const pyFrom = trimmed.match(/^from\s+([\w.]+)\s+import\s+(.+)/);
     if (pyFrom) {
       addImport(trimmed, pyFrom[1], lineNumber, changeType);
       continue;
     }
 
-    // Python / Java / Go single import
     const genericImport = trimmed.match(/^import\s+["']?([\w./:@-]+)["']?/);
     if (genericImport && !trimmed.includes('(')) {
       addImport(trimmed, genericImport[1], lineNumber, changeType);
       continue;
     }
 
-    // C# / Rust / PHP using / use
     const usingMatch = trimmed.match(/^(?:using|use)\s+([\w.:\\]+)\s*;/);
     if (usingMatch) {
       addImport(trimmed, usingMatch[1], lineNumber, changeType);
@@ -443,7 +434,6 @@ function extractSymbols(lines: ParsedLine[]): StaticSymbolItem[] {
       continue;
     }
 
-    // Express / Fastify / Hono route handlers
     const routeMatch = trimmed.match(
       /^(?:app|router|server)\.(get|post|put|patch|delete|use|all)\(\s*['"`]([^'"`]+)['"`]/i
     );
@@ -460,7 +450,6 @@ function extractSymbols(lines: ParsedLine[]): StaticSymbolItem[] {
       continue;
     }
 
-    // Class declaration (TS/JS/Python/Java/C#)
     const classMatch = trimmed.match(
       /^(?:export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)/
     );
@@ -469,14 +458,12 @@ function extractSymbols(lines: ParsedLine[]): StaticSymbolItem[] {
       continue;
     }
 
-    // TS Interface / Type
     const typeMatch = trimmed.match(/^(?:export\s+)?(?:interface|type)\s+([A-Za-z_$][\w$]*)/);
     if (typeMatch) {
       addSymbol(typeMatch[1], 'type', lineNumber, changeType, trimmed);
       continue;
     }
 
-    // Standard JS/TS function declaration
     const fnMatch = trimmed.match(
       /^(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/
     );
@@ -486,7 +473,6 @@ function extractSymbols(lines: ParsedLine[]): StaticSymbolItem[] {
       continue;
     }
 
-    // Arrow / assigned function: export const foo = async (...) =>
     const arrowMatch = trimmed.match(
       /^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/
     );
@@ -496,21 +482,18 @@ function extractSymbols(lines: ParsedLine[]): StaticSymbolItem[] {
       continue;
     }
 
-    // Python def
     const pyDef = trimmed.match(/^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/);
     if (pyDef) {
       addSymbol(pyDef[1], 'function', lineNumber, changeType, trimmed);
       continue;
     }
 
-    // Go func
     const goFunc = trimmed.match(/^func\s+(?:\([^)]+\)\s*)?([A-Za-z_]\w*)\s*\(/);
     if (goFunc) {
       addSymbol(goFunc[1], 'function', lineNumber, changeType, trimmed);
       continue;
     }
 
-    // Class / Object methods: async handleDelete(...) { or public User getUser(...) {
     const methodMatch = trimmed.match(
       /^(?:(?:public|private|protected|static|override|async)\s+)+([A-Za-z_$][\w$]*)\s*\([^;]*\)\s*(?::\s*[\w<>[\]| ]+\s*)?\{/
     );
@@ -581,11 +564,62 @@ function extractCriticalKeywords(lines: ParsedLine[]): {
   return { criticalMatches: results, totalKeywordHits };
 }
 
+function detectHttpMethodBreakingChanges(lines: ParsedLine[]): string[] {
+  const findings: string[] = [];
+  const routeRegex = /\b(?:app|router|server)\.(get|post|put|patch|delete|all)\s*\(\s*['"`]([^'"`]+)['"`]/i;
+
+  const removedRoutes: Array<{ method: string; path: string }> = [];
+  const addedRoutes: Array<{ method: string; path: string }> = [];
+
+  for (const line of lines) {
+    if (line.changeType !== 'removed' && line.changeType !== 'added') continue;
+    const match = line.content.match(routeRegex);
+    if (!match) continue;
+    const entry = { method: match[1].toUpperCase(), path: match[2] };
+    if (line.changeType === 'removed') removedRoutes.push(entry);
+    if (line.changeType === 'added') addedRoutes.push(entry);
+  }
+
+  for (const rem of removedRoutes) {
+    const matchingPathAdded = addedRoutes.filter(
+      (add) => add.path === rem.path && add.method !== rem.method
+    );
+    if (matchingPathAdded.length > 0) {
+      for (const add of matchingPathAdded) {
+        findings.push(
+          `Breaking Change: "${rem.path}" endpoint'inin HTTP metodu ${rem.method} -> ${add.method} olarak değiştirilmiş; mevcut istemciler kırılabilir.`
+        );
+      }
+    } else if (!addedRoutes.some((add) => add.path === rem.path && add.method === rem.method)) {
+      findings.push(
+        `API Breaking Change: "${rem.method} ${rem.path}" endpoint tanımı kaldırılmış veya değiştirilmiş görünüyor.`
+      );
+    }
+  }
+
+  const removedText = lines
+    .filter((l) => l.changeType === 'removed')
+    .map((l) => l.content)
+    .join('\n');
+  const addedText = lines
+    .filter((l) => l.changeType === 'added')
+    .map((l) => l.content)
+    .join('\n');
+
+  if (/\breq\.query\b/.test(removedText) && /\breq\.body\b/.test(addedText)) {
+    findings.push(
+      'Girdi taşıma kırılması: İstek parametreleri `req.query` üzerinden alınırken `req.body` yapısına taşınmış; istemci istek gövdeleri uyumsuz kalabilir.'
+    );
+  }
+
+  return findings;
+}
+
 function detectDeterministicSignals(
   lines: ParsedLine[],
   criticalMatches: CriticalKeywordMatch[]
 ): string[] {
-  const signals: string[] = [];
+  const signals: string[] = [...detectHttpMethodBreakingChanges(lines)];
 
   const addedLines = lines.filter((l) => l.changeType === 'added' || l.changeType === 'context');
   const removedLines = lines.filter((l) => l.changeType === 'removed');
@@ -601,8 +635,10 @@ function detectDeterministicSignals(
     signals.push('İmza doğrulaması yapmayan `jwt.decode` kullanımı tespit edildi.');
   }
 
-  if (/['"`](?:dev-secret|fallback-secret|secret|changeme|123456|default-key)['"`]/i.test(addedText) ||
-      /\|\|\s*['"`][^'"`]{3,}['"`]/.test(addedText) && /secret|jwt|key/i.test(addedText)) {
+  if (
+    /['"`](?:dev-secret|fallback-secret|secret|changeme|123456|default-key)['"`]/i.test(addedText) ||
+    (/\|\|\s*['"`][^'"`]{3,}['"`]/.test(addedText) && /secret|jwt|key/i.test(addedText))
+  ) {
     signals.push('Gizli anahtar (secret) için zayıf veya sabit kodlanmış (hardcoded) fallback değeri tespit edildi.');
   }
 
@@ -610,8 +646,10 @@ function detectDeterministicSignals(
     signals.push('WHERE koşulu içermeyen yıkıcı SQL (DELETE/DROP/TRUNCATE) ifadesi tespit edildi.');
   }
 
-  if (/(?:SELECT|DELETE|UPDATE|INSERT)[^;\n]*\$\{[^}]+\}/i.test(addedText) ||
-      /(?:SELECT|DELETE|UPDATE|INSERT)[^;\n]*\+\s*(?:req\.|user|id|input)/i.test(addedText)) {
+  if (
+    /(?:SELECT|DELETE|UPDATE|INSERT)[^;\n]*\$\{[^}]+\}/i.test(addedText) ||
+    /(?:SELECT|DELETE|UPDATE|INSERT)[^;\n]*\+\s*(?:req\.|user|id|input)/i.test(addedText)
+  ) {
     signals.push('SQL sorgusu içinde string birleştirme / template interpolation (SQL Injection riski) tespit edildi.');
   }
 

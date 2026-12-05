@@ -58,6 +58,22 @@ export function buildFallbackRiskReport(
 
   let score = 8;
 
+  const breakingSignals = stage1.riskSignals.filter((s) =>
+    /breaking change|http metodu|endpoint tanımı|girdi taşıma kırılması/i.test(s)
+  );
+  if (breakingSignals.length > 0) {
+    score += 24;
+    findings.push({
+      id: 'f-api-breaking-change',
+      title: 'API Sözleşmesi / HTTP Metodu Değişikliği (Breaking Change)',
+      severity: 'high',
+      category: 'API Sözleşmesi / Uyumluluk',
+      description:
+        'Mevcut istemcilerin beklediği HTTP metodu, route tanımı veya istek parametre taşıma biçimi (`query` / `body`) değişmiş görünüyor. Geriye dönük uyumsuzluk istemci hatalarına yol açabilir.',
+      evidence: breakingSignals.join(' | '),
+    });
+  }
+
   if (/\bjwt\.decode\b/i.test(addedOrAll) || (/\bjwt\.verify\b/i.test(removedText) && !/\bjwt\.verify\b/i.test(addedOrAll))) {
     score += 34;
     findings.push({
@@ -351,6 +367,18 @@ export function buildFallbackRiskReport(
 
   const recommendedTests: TestScenario[] = [];
   const targetName = primarySymbols[0]?.name || primaryFile;
+
+  if (findings.some((f) => f.id === 'f-api-breaking-change')) {
+    recommendedTests.push({
+      id: 't-api-contract',
+      title: 'HTTP Metodu ve İstek Parametresi Uyumluluk Testi',
+      testType: 'Entegrasyon',
+      priority: 'P0',
+      target: targetName,
+      scenario: 'Eski HTTP metodu veya `query` parametresiyle istek gönderilirken yeni sözleşme (`method` / `body`) de test edilir.',
+      expectedResult: 'İstemci kırılmalarının (404/405/400) kontrollü ele alındığı ve dokümantasyon/istemcilerin güncellendiği doğrulanmalıdır.',
+    });
+  }
 
   if (findings.some((f) => f.id === 'f-jwt-verify-bypass' || f.id === 'f-hardcoded-secret-fallback')) {
     recommendedTests.push(

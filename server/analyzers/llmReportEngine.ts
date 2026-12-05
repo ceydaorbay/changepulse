@@ -44,6 +44,13 @@ export function getRuntimeStatus(): RuntimeStatusResponse {
   };
 }
 
+function scoreToRiskLabel(score: number): 'Düşük' | 'Orta' | 'Yüksek' | 'Kritik' {
+  if (score >= 80) return 'Kritik';
+  if (score >= 55) return 'Yüksek';
+  if (score >= 30) return 'Orta';
+  return 'Düşük';
+}
+
 function buildPrompt(rawCode: string, stage1: StaticAnalysisResult): string {
   const staticSummary = {
     inputFormat: stage1.inputFormat,
@@ -63,6 +70,7 @@ function buildPrompt(rawCode: string, stage1: StaticAnalysisResult): string {
 
   return `Sen kıdemli bir Uygulama Güvenliği ve Yazılım Mimarisi uzmanısın.
 Görevin: Aşağıdaki 1. Aşama Statik Ön Analiz çıktısını ve ham kod/git diff içeriğini inceleyip 2. Aşama Risk & Etki Raporunu YALNIZCA geçerli JSON formatında ve Türkçe üretmektir.
+Skor (overallScore) ve riskLabel değerlerinin birbiriyle tutarlı olmasına dikkat et: 0-29 Düşük, 30-54 Orta, 55-79 Yüksek, 80-100 Kritik.
 
 1. AŞAMA STATİK ÖN ANALİZ VERİLERİ:
 ${JSON.stringify(staticSummary, null, 2)}
@@ -154,16 +162,7 @@ function normalizeLlmReport(
     ? Math.min(100, Math.max(0, Math.round(rawScore)))
     : fallback.scorecard.overallScore;
 
-  const riskLabel =
-    sc.riskLabel === 'Düşük' || sc.riskLabel === 'Orta' || sc.riskLabel === 'Yüksek' || sc.riskLabel === 'Kritik'
-      ? sc.riskLabel
-      : overallScore >= 80
-        ? 'Kritik'
-        : overallScore >= 60
-          ? 'Yüksek'
-          : overallScore >= 30
-            ? 'Orta'
-            : 'Düşük';
+  const riskLabel = scoreToRiskLabel(overallScore);
 
   const findingsRaw = Array.isArray(parsed.findings) ? parsed.findings : [];
   const findings =
