@@ -151,6 +151,17 @@ export interface AnalyzeResponse {
   analyzedAt: string;
 }
 
+export interface AnalysisHistoryItem {
+  id: string;
+  analyzedAt: string;
+  inputFormat: InputFormat;
+  overallScore: number;
+  riskLabel: 'Düşük' | 'Orta' | 'Yüksek' | 'Kritik';
+  mode: 'llm' | 'fallback';
+  providerLabel: string;
+  summary: string;
+}
+
 export interface SampleScenario {
   id: string;
   title: string;

@@ -51,6 +51,15 @@ function scoreToRiskLabel(score: number): 'Düşük' | 'Orta' | 'Yüksek' | 'Kri
   return 'Düşük';
 }
 
+function getDeterministicScoreFloor(stage1: StaticAnalysisResult, fallbackScore: number): number {
+  const hasBreakingSignal = stage1.riskSignals.some((s) =>
+    /breaking change|http metodu|endpoint tanımı|girdi taşıma kırılması/i.test(s)
+  );
+  if (!hasBreakingSignal) return 0;
+  // Kırıcı API/sözleşme değişikliğinde skor en az 55 (Yüksek) veya fallback tabanından düşük olamaz
+  return Math.max(55, Math.min(95, fallbackScore));
+}
+
 function buildPrompt(rawCode: string, stage1: StaticAnalysisResult): string {
   const staticSummary = {
     inputFormat: stage1.inputFormat,
@@ -152,20 +161,23 @@ function normalizeSeverity(val: unknown): SeverityLevel {
 
 function normalizeLlmReport(
   parsed: Record<string, unknown>,
+  stage1: StaticAnalysisResult,
   providerLabel: string,
   durationMs: number,
   fallback: RiskReportResult
 ): RiskReportResult {
   const sc = (parsed.scorecard ?? {}) as Record<string, unknown>;
   const rawScore = Number(sc.overallScore);
-  const overallScore = Number.isFinite(rawScore)
+  const baseScore = Number.isFinite(rawScore)
     ? Math.min(100, Math.max(0, Math.round(rawScore)))
     : fallback.scorecard.overallScore;
 
+  const deterministicFloor = getDeterministicScoreFloor(stage1, fallback.scorecard.overallScore);
+  const overallScore = Math.max(baseScore, deterministicFloor);
   const riskLabel = scoreToRiskLabel(overallScore);
 
   const findingsRaw = Array.isArray(parsed.findings) ? parsed.findings : [];
-  const findings =
+  let findings =
     findingsRaw.length > 0
       ? findingsRaw.map((item, idx) => {
         const obj = (item ?? {}) as Record<string, unknown>;
@@ -179,6 +191,16 @@ function normalizeLlmReport(
         };
       })
       : fallback.findings;
+
+  if (deterministicFloor > 0) {
+    const hasBreakingFinding = findings.some((f) =>
+      /breaking|sözleşme|http metodu|endpoint/i.test(`${f.title} ${f.category}`)
+    );
+    const fallbackBreaking = fallback.findings.find((f) => f.id === 'f-api-breaking-change');
+    if (!hasBreakingFinding && fallbackBreaking) {
+      findings = [fallbackBreaking, ...findings];
+    }
+  }
 
   const countsRaw = (sc.counts ?? {}) as Record<string, unknown>;
   const counts = {
@@ -220,7 +242,7 @@ function normalizeLlmReport(
         const obj = (item ?? {}) as Record<string, unknown>;
         return {
           id: String(obj.id || `llm-unc-${idx + 1}`),
-          title: String(obj.title || 'Bağlam Eksikliği'),
+          title: String(obj.title || 'Belirsizlik Başlığı'),
           missingArtifact: String(obj.missingArtifact || 'Ek dosya / şema'),
           explanation: String(obj.explanation || ''),
         };
@@ -264,6 +286,13 @@ function normalizeLlmReport(
     ? Math.max(1, Math.round(Number(sc.recommendedTestCount)))
     : recommendedTests.length;
 
+  const criticalWarning =
+    deterministicFloor > 0 && sc.criticalWarning
+      ? String(sc.criticalWarning)
+      : deterministicFloor > 0
+        ? fallback.scorecard.criticalWarning
+        : String(sc.criticalWarning || fallback.scorecard.criticalWarning);
+
   return {
     mode: 'llm',
     providerLabel,
@@ -274,7 +303,7 @@ function normalizeLlmReport(
       recommendedTestCount,
       uncertaintyLevel,
       uncertaintyReason: String(sc.uncertaintyReason || fallback.scorecard.uncertaintyReason),
-      criticalWarning: String(sc.criticalWarning || fallback.scorecard.criticalWarning),
+      criticalWarning,
     },
     findings,
     impactMap,
@@ -394,7 +423,6 @@ export async function generateRiskReport(
   const runtime = getRuntimeStatus();
   const provider: LlmProvider = llmConfig?.provider || runtime.envConfiguredProvider || 'gemini';
 
-  const apiKeyFromUser = llmConfig?.apiKey?.trim();
   const apiKeyFromEnv =
     provider === 'gemini'
       ? process.env.GEMINI_API_KEY
@@ -402,7 +430,7 @@ export async function generateRiskReport(
         ? process.env.OPENAI_API_KEY
         : process.env.ANTHROPIC_API_KEY;
 
-  const activeApiKey = apiKeyFromUser || apiKeyFromEnv?.trim();
+  const activeApiKey = apiKeyFromEnv?.trim();
 
   if (!activeApiKey) {
     return fallbackReport;
@@ -429,7 +457,7 @@ export async function generateRiskReport(
     const providerTitle =
       provider === 'gemini' ? 'Google Gemini' : provider === 'openai' ? 'OpenAI / Uyumlu' : 'Anthropic Claude';
 
-    return normalizeLlmReport(parsedJson, `${providerTitle} (${model})`, durationMs, fallbackReport);
+    return normalizeLlmReport(parsedJson, stage1, `${providerTitle} (${model})`, durationMs, fallbackReport);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Bilinmeyen LLM hatası';
     return buildFallbackRiskReport(

@@ -99,9 +99,7 @@ export function App() {
   const formatHint = useMemo(() => (code.trim() ? detectQuickFormat(code) : null), [code]);
   const lineCount = useMemo(() => (code ? code.split(/\r?\n/).length : 0), [code]);
 
-  const hasLiveLlm =
-    !llmConfig.preferFallback &&
-    (Boolean(llmConfig.apiKey?.trim()) || Boolean(runtimeStatus?.hasEnvApiKey));
+  const hasLiveLlm = !llmConfig.preferFallback && Boolean(runtimeStatus?.hasEnvApiKey);
 
   const runAnalysis = async (inputCode: string) => {
     if (!inputCode.trim()) {

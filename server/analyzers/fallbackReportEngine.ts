@@ -10,7 +10,7 @@ import type {
 
 function getRiskLabel(score: number): 'Düşük' | 'Orta' | 'Yüksek' | 'Kritik' {
   if (score >= 80) return 'Kritik';
-  if (score >= 60) return 'Yüksek';
+  if (score >= 55) return 'Yüksek';
   if (score >= 30) return 'Orta';
   return 'Düşük';
 }
@@ -62,7 +62,7 @@ export function buildFallbackRiskReport(
     /breaking change|http metodu|endpoint tanımı|girdi taşıma kırılması/i.test(s)
   );
   if (breakingSignals.length > 0) {
-    score += 24;
+    score = Math.max(score + 24, 55);
     findings.push({
       id: 'f-api-breaking-change',
       title: 'API Sözleşmesi / HTTP Metodu Değişikliği (Breaking Change)',

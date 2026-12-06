@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { runStaticPreAnalysis } from '../analyzers/staticAnalyzer.js';
 import { buildFallbackRiskReport } from '../analyzers/fallbackReportEngine.js';
 import { generateRiskReport } from '../analyzers/llmReportEngine.js';
 import { SAMPLE_SCENARIOS } from '../samples/scenarios.js';
+import { getAnalysisById, listRecentAnalyses, saveAnalysisRecord } from '../db.js';
 
 test('Stage 1 extracts git diff line counts, imports, symbols, and critical keywords for Auth/JWT scenario', () => {
   const authSample = SAMPLE_SCENARIOS.find((s) => s.id === 'auth-jwt');
@@ -61,4 +64,42 @@ test('generateRiskReport gracefully returns fallback report when no API key is p
   const stage2 = await generateRiskReport(sample.code, stage1, { preferFallback: true });
   assert.equal(stage2.mode, 'fallback');
   assert.ok(stage2.scorecard.counts.critical >= 1);
+});
+
+test('Breaking change scenario preserves deterministic floor score and risk label consistency', () => {
+  const breakingSample = SAMPLE_SCENARIOS.find((s) => s.id === 'api-breaking');
+  assert.ok(breakingSample, 'api-breaking sample must exist');
+
+  const stage1 = runStaticPreAnalysis(breakingSample.code);
+  const stage2 = buildFallbackRiskReport(breakingSample.code, stage1);
+
+  assert.ok(stage2.scorecard.overallScore >= 55);
+  assert.ok(stage2.scorecard.riskLabel === 'Yüksek' || stage2.scorecard.riskLabel === 'Kritik');
+});
+
+test('Analysis history persistence saves and retrieves records cleanly', () => {
+  const historyFile = path.resolve(process.cwd(), 'data', 'analysis-history.json');
+  const sample = SAMPLE_SCENARIOS[0];
+  const stage1 = runStaticPreAnalysis(sample.code);
+  const stage2 = buildFallbackRiskReport(sample.code, stage1);
+
+  const saved = saveAnalysisRecord(
+    {
+      stage1,
+      stage2,
+      analyzedAt: new Date().toISOString(),
+    },
+    sample.code
+  );
+
+  const recent = listRecentAnalyses(5);
+  assert.ok(recent.some((item) => item.id === saved.id));
+
+  const fetched = getAnalysisById(saved.id);
+  assert.ok(fetched);
+  assert.equal(fetched.stage2.scorecard.overallScore, stage2.scorecard.overallScore);
+
+  if (fs.existsSync(historyFile)) {
+    fs.unlinkSync(historyFile);
+  }
 });

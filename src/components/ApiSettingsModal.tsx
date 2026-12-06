@@ -1,4 +1,4 @@
-import { Key, X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import type { LlmConfigPayload, LlmProvider, RuntimeStatusResponse } from '../../shared/types';
 
 interface ApiSettingsModalProps {
@@ -29,12 +29,12 @@ export function ApiSettingsModal({
         <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-300">
-              <Key className="h-4 w-4" />
+              <SlidersHorizontal className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-white">LLM &amp; Yedek Mod Ayarları</h3>
+              <h3 className="text-base font-semibold text-white">Analiz &amp; Yedek Mod Ayarları</h3>
               <p className="text-xs text-slate-400">
-                API anahtarı yoksa uygulama ücretsiz statik+kural tabanlı yedek modda çalışır.
+                API anahtarı sunucu ortam değişkeninde tutulur; anahtar yoksa yedek motor devreye girer.
               </p>
             </div>
           </div>
@@ -48,27 +48,31 @@ export function ApiSettingsModal({
         </div>
 
         <div className="space-y-4 text-sm">
-          {runtimeStatus?.hasEnvApiKey && (
+          {runtimeStatus?.hasEnvApiKey ? (
             <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
-              Sunucu `.env` dosyasında{' '}
+              Sunucu ortamında{' '}
               <span className="font-semibold uppercase">{runtimeStatus.envConfiguredProvider}</span>{' '}
-              anahtarı algılandı. İsterseniz buradan geçersiz kılabilir veya yedek modu zorlayabilirsiniz.
+              API anahtarı aktif. İsterseniz buradan yedek modu zorlayabilirsiniz.
+            </div>
+          ) : (
+            <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+              Sunucuda API anahtarı tanımlı değil; analizler otomatik olarak Statik + Kural Tabanlı Yedek Motor ile çalışır.
             </div>
           )}
 
           <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-3">
             <div>
               <div className="text-xs font-semibold text-slate-200">
-                Yedek Modda Çalıştır (Demo / API Anahtarsız)
+                Yedek Modda Çalıştır (Deterministik / API Çağrısız)
               </div>
               <div className="text-[11px] text-slate-400">
-                Dış LLM çağrısı yapmadan deterministik + kural tabanlı 2. aşama raporu üretir.
+                Dış LLM çağrısı yapmadan kural tabanlı 2. aşama risk ve etki raporu üretir.
               </div>
             </div>
             <input
               type="checkbox"
               checked={Boolean(config.preferFallback)}
-              onChange={(e) => onChange({ ...config, preferFallback: e.target.checked })}
+              onChange={(e) => onChange({ ...config, apiKey: '', preferFallback: e.target.checked })}
               className="h-4 w-4 accent-cyan-500"
             />
           </label>
@@ -83,6 +87,7 @@ export function ApiSettingsModal({
                 onChange={(e) =>
                   onChange({
                     ...config,
+                    apiKey: '',
                     provider: e.target.value as LlmProvider,
                     model: '',
                   })
@@ -97,29 +102,12 @@ export function ApiSettingsModal({
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                API Anahtarı (Yalnızca bu oturumda bellekte tutulur)
-              </label>
-              <input
-                type="password"
-                value={config.apiKey || ''}
-                onChange={(e) => onChange({ ...config, apiKey: e.target.value })}
-                placeholder={
-                  runtimeStatus?.hasEnvApiKey
-                    ? 'Boş bırakılırsa sunucu .env anahtarı kullanılır'
-                    : 'Örn: AIza... veya sk-...'
-                }
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-600 focus:border-cyan-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
                 Model Adı (Opsiyonel)
               </label>
               <input
                 type="text"
                 value={config.model || ''}
-                onChange={(e) => onChange({ ...config, model: e.target.value })}
+                onChange={(e) => onChange({ ...config, apiKey: '', model: e.target.value })}
                 placeholder={`Varsayılan: ${defaultModel}`}
                 className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-600 focus:border-cyan-500 focus:outline-none"
               />
@@ -133,7 +121,7 @@ export function ApiSettingsModal({
                 <input
                   type="text"
                   value={config.baseUrl || ''}
-                  onChange={(e) => onChange({ ...config, baseUrl: e.target.value })}
+                  onChange={(e) => onChange({ ...config, apiKey: '', baseUrl: e.target.value })}
                   placeholder="https://api.openai.com/v1"
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-600 focus:border-cyan-500 focus:outline-none"
                 />
