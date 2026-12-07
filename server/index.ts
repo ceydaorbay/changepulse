@@ -14,6 +14,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const dailyUsageByIp = new Map<string, { dayKey: string; count: number }>();
+let dailyGlobalUsage: { dayKey: string; count: number } = { dayKey: '', count: 0 };
+
+function getUtcDayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 function getClientIp(req: express.Request): string {
   const forwarded = req.headers['x-forwarded-for'];
@@ -23,10 +28,25 @@ function getClientIp(req: express.Request): string {
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
+function consumeDailyGlobalCap(maxGlobalPerDay = Number(process.env.DAILY_GLOBAL_CAP) || 200): boolean {
+  const dayKey = getUtcDayKey();
+  if (dailyGlobalUsage.dayKey !== dayKey) {
+    dailyGlobalUsage = { dayKey, count: 1 };
+    return false;
+  }
+
+  if (dailyGlobalUsage.count >= maxGlobalPerDay) {
+    return true;
+  }
+
+  dailyGlobalUsage.count += 1;
+  return false;
+}
+
 function createAnalyzeRateLimiter(maxPerDay = Number(process.env.RATE_LIMIT_PER_DAY) || 30) {
   return (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const ip = getClientIp(req);
-    const dayKey = new Date().toISOString().slice(0, 10);
+    const dayKey = getUtcDayKey();
     const current = dailyUsageByIp.get(ip);
 
     if (!current || current.dayKey !== dayKey) {
@@ -49,6 +69,7 @@ function createAnalyzeRateLimiter(maxPerDay = Number(process.env.RATE_LIMIT_PER_
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(cors());
   app.use(express.json({ limit: '1mb' }));
 
@@ -67,7 +88,8 @@ export function createApp() {
   });
 
   app.get('/api/history', (req, res) => {
-    const limit = Number(req.query.limit) || 20;
+    const rawLimit = Number(req.query.limit);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(20, Math.floor(rawLimit)) : 20;
     res.json({ items: listRecentAnalyses(limit) });
   });
 
@@ -99,8 +121,12 @@ export function createApp() {
     }
 
     try {
+      const globalCapReached = consumeDailyGlobalCap();
       const stage1 = runStaticPreAnalysis(code);
-      const stage2 = await generateRiskReport(code, stage1, body.llmConfig);
+      const effectiveConfig = globalCapReached
+        ? { ...(body.llmConfig ?? {}), preferFallback: true }
+        : body.llmConfig;
+      const stage2 = await generateRiskReport(code, stage1, effectiveConfig);
 
       const response: AnalyzeResponse = {
         stage1,

@@ -103,3 +103,65 @@ test('Analysis history persistence saves and retrieves records cleanly', () => {
     fs.unlinkSync(historyFile);
   }
 });
+
+test('generateRiskReport falls back cleanly when LLM returns malformed JSON', async () => {
+  const sample = SAMPLE_SCENARIOS[0];
+  const stage1 = runStaticPreAnalysis(sample.code);
+  const originalFetch = globalThis.fetch;
+  const originalGeminiKey = process.env.GEMINI_API_KEY;
+
+  process.env.GEMINI_API_KEY = 'test-key-malformed-json';
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: '{ bozuk json :: eksik alan' }] } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    )) as typeof fetch;
+
+  try {
+    const stage2 = await generateRiskReport(sample.code, stage1, {
+      provider: 'gemini',
+      preferFallback: false,
+    });
+    assert.equal(stage2.mode, 'fallback');
+    assert.ok(stage2.scorecard.overallScore >= 0 && stage2.scorecard.overallScore <= 100);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalGeminiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = originalGeminiKey;
+    }
+  }
+});
+
+test('generateRiskReport falls back cleanly on timeout or network error', async () => {
+  const sample = SAMPLE_SCENARIOS[1];
+  const stage1 = runStaticPreAnalysis(sample.code);
+  const originalFetch = globalThis.fetch;
+  const originalGeminiKey = process.env.GEMINI_API_KEY;
+
+  process.env.GEMINI_API_KEY = 'test-key-timeout';
+  globalThis.fetch = (async () => {
+    const err = new Error('Request timed out');
+    err.name = 'AbortError';
+    throw err;
+  }) as typeof fetch;
+
+  try {
+    const stage2 = await generateRiskReport(sample.code, stage1, {
+      provider: 'gemini',
+      preferFallback: false,
+    });
+    assert.equal(stage2.mode, 'fallback');
+    assert.ok(stage2.scorecard.recommendedTestCount >= 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalGeminiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = originalGeminiKey;
+    }
+  }
+});

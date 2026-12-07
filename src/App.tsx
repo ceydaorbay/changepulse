@@ -259,6 +259,15 @@ export function App() {
             </div>
           </div>
 
+          <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 space-y-1">
+            <p>
+              <strong>Gizlilik Uyarısı:</strong> Yapıştırdığın kod Gemini&apos;ye gönderilir, hassas kod yapıştırma.
+            </p>
+            <p>
+              <strong>Geçmiş Bilgilendirmesi:</strong> Son analizler herkese açık özet olarak gösterilir.
+            </p>
+          </div>
+
           {/* Ready Risky Sample Buttons */}
           <div className="mb-4">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
