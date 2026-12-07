@@ -281,25 +281,14 @@ export function buildFallbackRiskReport(
       });
     }
   } else {
-    const fallbackMod = stage1.imports[0]?.module || primaryFile;
     const flowLabel = stage1.criticalMatches[0]
       ? getCategoryFlowLabel(stage1.criticalMatches[0].category)
       : 'Genel Çalışma Zamanı Akışı';
     impactMap.push({
       id: 'imp-1',
       severity: counts.critical > 0 ? 'critical' : 'medium',
-      chain: ['Değiştirilen Kod Bloğu', fallbackMod, flowLabel],
-      impactSummary: `Değişiklik ${fallbackMod} bağımlılığı üzerinden "${flowLabel}" davranışını etkileyebilir.`,
-    });
-  }
-
-  if (stage1.imports.length > 0 && impactMap.length < 4) {
-    const dep = stage1.imports[0];
-    impactMap.push({
-      id: `imp-dep-${impactMap.length + 1}`,
-      severity: counts.critical > 0 ? 'high' : 'low',
-      chain: [dep.module, primaryFile, 'Dış Bağımlılık & Sözleşme Uyumluluğu'],
-      impactSummary: `\`${dep.module}\` modülünün kullanım biçimindeki değişiklikler ${primaryFile} içinde çalışma zamanı hata riskini etkiler.`,
+      chain: ['Değiştirilen Kod Bloğu', primaryFile, flowLabel],
+      impactSummary: `Değişiklik ${primaryFile} üzerinden "${flowLabel}" davranışını etkileyebilir.`,
     });
   }
 
