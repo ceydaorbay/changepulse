@@ -14,27 +14,20 @@
    - **"Neden Yanılıyor Olabilirim?":** Eksik dosya/şema/varsayım listesi
    - **Önerilen Test Senaryoları:** Somut güvenlik, birim, entegrasyon ve regresyon test maddeleri
 
+## Canlı Demo
+- **Canlı Adres:** https://changepulse.onrender.com
+
+## Yedek Motor (Fallback) Davranışı
+API anahtarı olmadığında veya dış LLM servisi yoğunluk (`503`), zaman aşımı (`timeout`) ya da bağlantı hatası verdiğinde uygulama çökmeden otomatik olarak **Statik + Kural Tabanlı Yedek Motor** ile çalışır ve rapor üretmeye devam eder.
+
+## Ortam Değişkenleri
+- `GEMINI_API_KEY`
+- `NODE_ENV` (ör. `production`)
+- `RATE_LIMIT_PER_DAY` (ör. `30`)
+- `DAILY_GLOBAL_CAP` (ör. `200`)
+
 ## Kurulum ve Çalıştırma
 
 ### 1. Paketleri Yükleyin
 ```powershell
 npm install
-```
-*(PowerShell betik yürütme politikası engeli alırsanız `npm.cmd install` kullanın.)*
-
-### 2. (İsteğe Bağlı) LLM API Anahtarı Ayarlayın
-API anahtarı olmadan uygulama otomatik olarak **Statik + Kural Tabanlı Yedek Mod** ile çalışır. Gerçek LLM analizi için `.env.example` dosyasını `.env` olarak kopyalayıp anahtarınızı girebilir veya doğrudan web arayüzündeki **API / Mod Ayarları** penceresinden anahtarınızı ekleyebilirsiniz.
-
-### 3. Geliştirme Sunucusunu Başlatın
-```powershell
-npm run dev
-```
-*(veya `npm.cmd run dev`)*
-
-Tarayıcıda `http://localhost:3000` adresini açın.
-
-### 4. Üretim Derlemesi (Opsiyonel)
-```powershell
-npm run build
-npm start
-```
